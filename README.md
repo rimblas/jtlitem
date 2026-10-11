@@ -110,6 +110,27 @@ where id <> nvl(:P25_ID, -1)
 
 Also, the plugin `render` and `validate` functions are part of the `tk_jtl_plugin` package. You'll want to **remove the code** from the Plugin Source and change the render and validate functions to `tk_jtl_plugin.render` and `tk_jtl_plugin.validate` respectively.  [Moving the code to the database](https://rimblas.com/blog/2020/05/move-your-apex-plugin-plsql-code-to-the-database/) will greatly increase the load speed of all your plugins.
 
+## Native JSON Columns (Oracle 21c/23ai+)
+
+On Oracle 21c and later you can declare the `_JTL` column with the native `JSON` datatype instead of `varchar2` + `is json (strict)`:
+
+```sql
+name_jtl      json
+```
+
+Benefits: validity is inherent to the type (no check constraint needed), binary (OSON) storage with no 32k byte ceiling under multi-byte character sets, and `JSON_TABLE` works against it unchanged. See [demo/px_projects_json.sql](demo/px_projects_json.sql).
+
+**Support matrix**, verified with this demo app on APEX 26.1 / Oracle AI Database 26ai:
+
+| Access path | JSON-typed `_JTL` column |
+|---|---|
+| Form Region (19.1+ Form Initialization / Automatic Row Processing) | Works — full round trip verified |
+| Interactive Grid | Works — verified |
+| `JSON_TABLE` views (`_VL`) | Work unchanged |
+| Classic v5-era processes (Automatic Row Fetch / Automatic Row Processing (DML)) | **Fetch silently returns NULL** — writes work, but the item renders empty over a populated row, and saving that form would wipe existing translations |
+
+If a page still uses classic processes (as the legacy `demo/f107.sql` does for older APEX versions), either convert it to a Form Region or keep the column `VARCHAR2`/`CLOB`. In `demo/f9107.sql`, Page 3 (Maintain Project) and Page 7 (Form Region JTL) are both implemented as modern Form Regions with Form Initialization and Form Automatic Row Processing, fully supporting round-tripping of 21c/23ai+ native JSON columns. The full APEXlang source for application 9107 is also provided in `demo/apexlang/`. Also note the legacy `apex_json.to_xmltype`/`xmltable` extraction (the 11g section below) does not compile against JSON-typed columns (`PLS-306`) — use `JSON_TABLE`.
+
 ## Why JSON?
 If you ever had to create a multi-language app, you know that a typical approach is to store the translated values on a translation table. Therefore, every translated entity (table) will require a child table with translations. This design pattern is cumbersome to work with and comes with significan application overhead.
 The JSON Translation concept, or JTL for short, has several benefits for APEX applications:
@@ -152,6 +173,19 @@ You'll also miss out of the JSON constraint on the column, but this is not a con
 * You found something? Please report an [Issue](https://github.com/rimblas/jtlitem/issues).
 
 ## Change Log
+### v2.0.0, September 25, 2026
+* Fix (October 11, 2026): the translation dialog loads and saves each language by its language code instead of its position, so JSON that orders its languages differently, leaves one out, or holds a language that is not configured no longer fails or sends later edits to another language. The dialog highlights the row of the current language, keeps entries it does not show, and adds an entry when you fill in a language the JSON does not have yet. `displayValueFor` (used by Interactive Grid) no longer resets the new-record state, so typing into a new, empty item still fills every language.
+* Fix (October 11, 2026): `apex.item("...").setValue(json, displayValue)` treats the JSON as the source of truth. Clearing the item, or setting a new JSON together with a display value, no longer leaves the previous text in the field for the change and submit handlers to write back into the translations. The field shows the translation of the current language from the JSON, and the display value is used only when the JSON has none; the current language is also found again in the new JSON, so text is never saved into another language. When the JSON has no entry for the current language, non-empty text in the item is saved as a new entry for it.
+* Security fix (October 11, 2026): Interactive Grid translations are escaped by APEX and displayed as text, preventing stored HTML/script injection without double-escaping or changing the stored JSON.
+* Re-exported from APEX 26.1 (current `wwv_flow_imp` export format). Older APEX versions should continue using v1.4.0.
+* Refreshed demo app: [demo/f9107.sql](demo/f9107.sql) and APEXlang source in [demo/apexlang](demo/apexlang) — APEX 26.1 export with Universal Theme refreshed, compatibility mode 26.1, legacy JavaScript/jQuery Migrate includes removed, and modern Form Regions (Page 3 and Page 7) demonstrating Form Initialization / Automatic Row Processing against JSON-typed `PX_PROJECTS2` columns. Supporting objects create those columns as native `JSON` and install views with `JSON_TABLE`. The original [demo/f107.sql](demo/f107.sql) remains for older APEX versions.
+* Plugin `p_version_identifier` is 2.0.0 (APEX 26.1 minimum).
+* Plugin moved to the APEX 26.1 Procedure interface (API v3): render and validate read attributes through `p_item.attributes` / `p_plugin.attributes` (`APEX_T_PLUGIN_ATTRIBUTES`), and the deprecated Substitute Attribute Values setting is removed, so the Default Language attribute is substituted explicitly with `get_varchar2(..., p_do_substitutions => true)`.
+* Removed button padding/ordering CSS so Universal Theme controls the globe button's size and alignment, including with floating labels.
+* Verified end-to-end on APEX 26.1 / Oracle AI Database 26ai — form pages, translation dialog, per-language validation, and Interactive Grid.
+* Native `JSON` datatype columns documented with a verified support matrix (see [Native JSON Columns](#native-json-columns-oracle-21c23ai)) and a new example, [demo/px_projects_json.sql](demo/px_projects_json.sql).
+* Fixed [demo/px_projects2_vl.sql](demo/px_projects2_vl.sql): replaced the legacy `apex_json.to_xmltype`/`xmltable` extraction with `JSON_TABLE` — the old technique fails to compile (`PLS-306`) against JSON-typed columns.
+
 ### v1.4.0, June 15, 2020
 * Default Language to "application primary language" when apex_util.get_session_lang is empty
 

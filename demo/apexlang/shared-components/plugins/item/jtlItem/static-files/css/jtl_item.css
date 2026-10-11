@@ -1,0 +1,22 @@
+.jtlitem-content {
+  margin: 0 10px;
+}
+.jtlitem-content table {
+  margin: 10px 0;
+}
+.jtlitem-content table tr.selected {
+  outline: 1px dashed orange;
+}
+.jtlitem-content table tr.selected td{
+  background-color: #f7f7ba;
+}
+.jtlitem-button-container .ui-icon {
+  display: inline-block;
+}
+.jtlitem-button-container {
+  padding: 5px 10px;
+  position: relative;
+  float: right;
+}
+
+/*# sourceMappingURL=jtl_item.css.map */

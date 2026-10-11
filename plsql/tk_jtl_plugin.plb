@@ -162,7 +162,7 @@ is
   l_edit_languages          boolean := false;
   l_languages_list          gt_string;
   l_dialog_title            gt_string := p_item.plain_label;
-  l_messages                gt_string := p_plugin.attribute_02; -- for MLS messages
+  l_messages                gt_string;
 
   l_name              varchar2(255);
   l_display_value     gt_string;
@@ -175,15 +175,18 @@ is
 begin
   log('START', l_scope);
 
-  apex_debug.message('p_item.attribute_01 (Default language): %s', p_item.attribute_01);
-  apex_debug.message('p_item.attribute_02 (Edit languages): %s', p_item.attribute_02);
-  apex_debug.message('p_item.attribute_03 (Item Type): %s', p_item.attribute_03);
+  l_messages := p_plugin.attributes.get_varchar2('attribute_02'); -- for MLS messages
+  l_languages_list := apex_plugin_util.get_plsql_function_result(p_plugin.attributes.get_varchar2('attribute_01')); -- Enabled Language List
 
-  l_default_language := coalesce(apex_plugin_util.replace_substitutions(p_item.attribute_01)
+  apex_debug.message('Default language: %s', p_item.attributes.get_varchar2('attribute_01'));
+  apex_debug.message('Edit languages: %s', p_item.attributes.get_varchar2('attribute_02'));
+  apex_debug.message('Item Type: %s', p_item.attributes.get_varchar2('attribute_03'));
+
+  -- API v3 no longer substitutes attribute values automatically
+  l_default_language := coalesce(p_item.attributes.get_varchar2('attribute_01', p_do_substitutions => true)
                                , apex_util.get_session_lang);
-  l_edit_languages := apex_plugin_util.get_plsql_func_result_boolean(p_item.attribute_02);
-  l_languages_list := apex_plugin_util.get_plsql_function_result(p_plugin.attribute_01); -- Enabled Language List
-  l_item_type := coalesce(p_item.attribute_03, 'TEXT');
+  l_edit_languages := apex_plugin_util.get_plsql_func_result_boolean(p_item.attributes.get_varchar2('attribute_02'));
+  l_item_type := coalesce(p_item.attributes.get_varchar2('attribute_03'), 'TEXT');
   -- l_ig_mode := (p_item.component_type_id = apex_component.c_comp_type_ig_column);
 
   if l_default_language is null then
@@ -320,7 +323,7 @@ begin
   log('START', l_scope);
 
   -- apex_debug.message('p_item.value %s', p_param.value);
-  p_result.escape_output := false;
+  p_result.escape_output := true;
 end metadata;
 
 
@@ -367,9 +370,9 @@ begin
 
   apex_debug.message('BEGIN');
 
-  l_default_language := coalesce(apex_plugin_util.replace_substitutions(p_item.attribute_01)
+  l_default_language := coalesce(p_item.attributes.get_varchar2('attribute_01', p_do_substitutions => true)
                                , apex_util.get_session_lang);
-  l_languages_list := apex_plugin_util.get_plsql_function_result(p_plugin.attribute_01); -- Enabled Language List
+  l_languages_list := apex_plugin_util.get_plsql_function_result(p_plugin.attributes.get_varchar2('attribute_01')); -- Enabled Language List
 
   apex_json.parse(p_param.value);
   apex_debug.message('parsing: %s', p_param.value);
